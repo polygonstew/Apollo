@@ -23,6 +23,7 @@ extern "C" {
 #include "config.h"
 #include "globals.h"
 #include "input.h"
+#include "video.h"
 #include "logging.h"
 #include "platform/common.h"
 #include "thread_pool.h"
@@ -477,10 +478,19 @@ namespace input {
     auto offsetX = touch_port.client_offsetX;
     auto offsetY = touch_port.client_offsetY;
 
-    x = std::clamp(x, offsetX, (size.first * scalarX) - offsetX);
-    y = std::clamp(y, offsetY, (size.second * scalarY) - offsetY);
+    // Follow the shrunk picture inside the frame
+    auto [width_percent, height_percent] = video::picture_size();
+    auto shrinkX = width_percent / 100.0f;
+    auto shrinkY = height_percent / 100.0f;
+    auto contentW = (size.first * scalarX) - 2 * offsetX;
+    auto contentH = (size.second * scalarY) - 2 * offsetY;
+    offsetX += contentW * (1 - shrinkX) / 2;
+    offsetY += contentH * (1 - shrinkY) / 2;
 
-    return std::pair {(x - offsetX) * touch_port.scalar_inv, (y - offsetY) * touch_port.scalar_inv};
+    x = std::clamp(x, offsetX, offsetX + contentW * shrinkX);
+    y = std::clamp(y, offsetY, offsetY + contentH * shrinkY);
+
+    return std::pair {(x - offsetX) * touch_port.scalar_inv / shrinkX, (y - offsetY) * touch_port.scalar_inv / shrinkY};
   }
 
   /**

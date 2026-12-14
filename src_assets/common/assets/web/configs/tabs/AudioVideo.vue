@@ -123,6 +123,13 @@ const validateFallbackMode = (event) => {
       :config="config"
     />
 
+    <!-- Picture size (shrink the picture inside the stream) -->
+    <div class="mb-3" v-for="key in ['picture_width_percent', 'picture_height_percent']" :key="key">
+      <label :for="key" class="form-label">{{ $t('config.' + key) }}</label>
+      <input type="number" class="form-control" :id="key" min="50" max="100" step="1" placeholder="100" v-model="config[key]" />
+      <div class="form-text">{{ $t('config.' + key + '_desc') }}</div>
+    </div>
+
     <!-- Display Modes -->
     <DisplayModesSettings
         :platform="platform"

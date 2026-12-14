@@ -447,6 +447,9 @@ namespace config {
     0,  // av1_mode
 
     2,  // min_threads
+
+    100,  // picture_width_percent
+    100,  // picture_height_percent
     {
       "superfast"s,  // preset
       "zerolatency"s,  // tune
@@ -1109,6 +1112,8 @@ namespace config {
     int_between_f(vars, "hevc_mode", video.hevc_mode, {0, 3});
     int_between_f(vars, "av1_mode", video.av1_mode, {0, 3});
     int_f(vars, "min_threads", video.min_threads);
+    int_between_f(vars, "picture_width_percent", video.picture_width_percent, {50, 100});
+    int_between_f(vars, "picture_height_percent", video.picture_height_percent, {50, 100});
     string_f(vars, "sw_preset", video.sw.sw_preset);
     if (!video.sw.sw_preset.empty()) {
       video.sw.svtav1_preset = sw::svtav1_preset_from_view(video.sw.sw_preset);

@@ -1,176 +1,139 @@
-# Apollo
+<div align="center">
 
-Apollo is a self-hosted desktop stream host for [Artemis(Moonlight Noir)](https://github.com/ClassicOldSong/moonlight-android). Offering low latency, native client resolution, cloud gaming server capabilities with support for AMD, Intel, and Nvidia GPUs for hardware encoding. Software encoding is also available. A web UI is provided to allow configuration and client pairing from your favorite web browser. Pair from the local server or any mobile device.
+# Apollo · Picture Size
 
-Major features:
+**Shrink the streamed picture until it fits your screen.**
 
-- [x] Built-in Virtual Display with HDR support that matches the resolution/framerate config of your client automatically
-- [x] Permission management for clients
-- [x] Clipboard sync
-- [x] Commands for client connection/disconnection (checkout [Auto pause/resume games](https://github.com/ClassicOldSong/Apollo/wiki/Auto-pause-resume-games))
-- [x] Input only mode
+A fork of [Apollo](https://github.com/ClassicOldSong/Apollo) that adds underscan controls and an on-screen calibration tool,<br>
+for TVs that cut off the edges of the image.
 
-## Usage
+[![Based on Apollo 0.4.6](https://img.shields.io/badge/based%20on-Apollo%200.4.6-6f42c1)](https://github.com/ClassicOldSong/Apollo)
+![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078d4)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 
-Refer to LizardByte's documentation hosted on [Read the Docs](https://docs.lizardbyte.dev/projects/sunshine) for now.
+<img src="docs/images/calibrate-picture.png" alt="The calibration screen: a red frame around the edges with width and height sliders in the middle" width="800">
 
-Currently Virtual Display support is Windows only, Linux support is planned and will be implemented in the future.
+</div>
 
-## About Permission System
+---
 
-Check out the [Wiki](https://github.com/ClassicOldSong/Apollo/wiki/Permission-System)
+## Why
 
-> [!NOTE]
-> The **FIRST** client paired with Apollo will be granted with FULL permissions, then other newly paired clients will only be granted with `View Streams` and `List Apps` permission. If you encounter `Permission Denied` error when trying to launch any app, go check the permission for that device and grant `Launch Apps` permission. The same applies to the situation when you find that you can't move mouse or type with keyboard on newly paired clients, grant the corresponding client `Mouse Input` and `Keyboard Input` permissions.
+Many TVs overscan: they crop a few percent off each edge, hiding taskbars, HUDs and menus. Graphics control panels can
+shrink a physical output, but that doesn't affect what Apollo streams from its virtual display. This fork shrinks the
+picture inside the stream itself, so it works whatever device you watch on.
 
-## About Virtual Display
+## Features
 
-> [!WARNING]
-> ***It is highly recommend to remove any other virtual display solutions from your system and Apollo/Sunshine config, to reduce confusions and compatibility issues.***
+- **Separate width and height**, each from 50% to 100%, with black bars around the picture
+- **Calibration screen** with live preview: drag the sliders and watch the stream resize
+- **Controller, keyboard, mouse and touch** input on the calibration screen
+- **Input stays accurate**: absolute mouse and touch positions follow the shrunken picture
+- **Web UI settings** under *Audio/Video*
+- At **100% / 100%** (the default) the picture is the same as in stock Apollo
 
-> [!NOTE]
-> **TL;DR** Just treat your Artemis/Moonlight client like a dedicated PnP monitor with Apollo.
+## Calibrating
 
-Apollo uses SudoVDA for virtual display. It features auto resolution and framerate matching for your Artemis/Moonlight clients. The virtual display is created upon the stream starts and removed once the app quits. **If you do not see a new virtual display added or removed when the stream starts or stops, there may be a driver misconfiguration, or another persistent virtual display might still be active.**
+Start **Calibrate picture size** from your client, then adjust until the whole red frame is visible.
 
-The virtual display works just like any physically attached monitors with SudoVDA, there's completely no need for a super complicated solution to "fix" resolution configurations for your devices. Unlike all other solutions that reuses one identity or generate a random one each time for any virtual display sessions, **Apollo assigns a fixed identity for each Artemis/Moonlight client, so your display configuration will be automatically remembered and managed by Windows natively.**
+| Action        | Controller  | Keyboard      | Mouse / touch   |
+|---------------|-------------|---------------|-----------------|
+| Change width  | D-pad ← →   | ← →           | Width slider    |
+| Change height | D-pad ↑ ↓   | ↑ ↓           | Height slider   |
+| Save and exit | A / ✕       | <kbd>Enter</kbd> | **Save**     |
+| Cancel        | B / ○       | <kbd>Esc</kbd>   | **Cancel**   |
 
-## Configuration for dual GPU laptops
+Saving stores the values and ends the session.
 
-Apollo supports dual GPUs seamlessly.
+## Configuration
 
-If you want to use your dGPU, just set the `Adapter Name` to your dGPU and enable `Headless mode` in `Audio/Video` tab, save and restart your computer. No dummy plug is needed any more, the image will be rendered and encoded directly from your dGPU.
+The same values can be set in the web UI or in `sunshine.conf`:
 
-## About HDR
+```ini
+picture_width_percent = 93
+picture_height_percent = 91
+```
 
-HDR starts supporting from Windows 11 23H2 and generally supported on 24H2. Some systems might not have HDR toggle on 23H2 and you just need to upgrade to 24H2. Any system lower than 23H2/Windows 10 will not have HDR option available.
+## Installation
 
-> [!NOTE]
-> The below section is written for professional media workers. It doesn't stop you from enabling HDR if you know what you're doing and have deep understanding about how HDR works.
->
-> Apollo and SudoVDA can handle HDR just fine like any other streaming solutions.
->
-> If you have had good experience with HDR previously, you can safely ignore this section.
->
-> If you're curious, read on, but don't blame Apollo for poor HDR support.
+There are no prebuilt downloads: build from source, then install over an existing Apollo 0.4.6.
 
-Whether HDR streaming looks good, it depends completely on your client.
+### 1. Build
 
-In short, ICC color correction should be totally useless while streaming HDR. It's your client's job to get HDR content displayed right, not the host. But in fact, it does affect the captured video stream and reflect changes on devices that can handle HDR correctly. On other devices that can't, the info is not respected at all.
+Follow the [building guide](docs/building.md), cloning this repository and branch:
 
-It's very complicated to explain why HDR is a total mess, and why enabling HDR makes the image appear dark/yellow. If it's your first time got HDR streaming working, and thinks HDR looks awuful, you're right, but that's not Apollo's fault, it's your device that tone mapped SDR content to the maximum of the capability of its screen, there's no headroom for anything beyond that actual peak brightness for HDR. For details, please take a look [here](https://github.com/ClassicOldSong/Apollo/issues/164).
-
-Usually Apple devices that have HDR capability can be trusted to have good results, other than that, your luck depends.
+```bash
+git clone --recurse-submodules -b picture-size https://github.com/polygonstew/Apollo.git
+cd Apollo
+BRANCH=picture-size BUILD_VERSION=0.4.6 cmake -B build -G Ninja -S . -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF -DBUILD_DOCS=OFF
+ninja -C build
+```
 
 <details>
-<summary>DEPRECATION ALERT</summary>
+<summary><b>Building with a very recent MSYS2</b></summary>
 
-Enabling HDR is **generally not recommended** with **ANY streaming solutions** at this moment, probably in the long term. The issue with **HDR itself** is huge, with loads of semi-incompatible standards, and massive variance between device configurations and capabilities. Game support for HDR is still choppy.
+<br>
 
-SDR actually provides much more stable color accuracy, and are widely supported throughout most devices you can imagine. For games, art style can easily overcome the shortcoming with no HDR, and SDR has pretty standard workflows to ensure their visual performance. So HDR isn't *that* important in most of the cases.
+This code base predates some current packages. With CMake 4.5 and OpenSSL 4 you may need these:
+
+- **OpenSSL:** build against OpenSSL 3. OpenSSL 4 does not compile with this source. Node from MSYS2 may still need
+  the OpenSSL 4 DLLs present next to the OpenSSL 3 ones.
+- **Boost.Locale:** if CMake fails in `source_group`, add this line before the failing one in
+  `build/_deps/boost-src/libs/locale/CMakeLists.txt`, then configure again:
+
+  ```cmake
+  list(FILTER sources_inc EXCLUDE REGEX "boost/locale\\.hpp$")
+  ```
 
 </details>
 
-## How to run multiple instances of Apollo for multiple virtual displays
+### 2. Install
 
-Follow the instructions in the [Wiki](https://github.com/ClassicOldSong/Apollo/wiki/How-to-start-multiple-instances-of-Apollo).
+Back up `C:\Program Files\Apollo`, stop the `ApolloService` service, then copy:
 
-## FAQ
-Moved to [WiKi](https://github.com/ClassicOldSong/Apollo/wiki/FAQ)
+| From                                                   | To (inside `C:\Program Files\Apollo`) |
+|--------------------------------------------------------|---------------------------------------|
+| `build\sunshine.exe`                                   | `sunshine.exe`                        |
+| `build\assets\web\`                                    | `assets\web\`                         |
+| `src_assets\windows\misc\calibrate\calibrate-picture.ps1` | `scripts\`                         |
 
-## Stuttering Clinic
-Here're some common causes and solutions for stutters: [WiKi](https://github.com/ClassicOldSong/Apollo/wiki/Stuttering-Clinic).
+Your paired devices and app list live in `config\` and are not touched. Start the service again.
 
-## Device specific setups
-- Pixel devices might not be able to use native resolution:
-  - Change the device resolution to High: https://github.com/ClassicOldSong/Apollo/issues/700
+### 3. Add the calibration app
 
-## System Requirements
+In the web UI, add an application with these settings, or add this entry to the `apps` list in `config\apps.json`:
 
-> **Warning**: This table is a work in progress. Do not purchase hardware based on this.
+```json
+{
+  "name": "Calibrate picture size",
+  "cmd": "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"C:\\Program Files\\Apollo\\scripts\\calibrate-picture.ps1\"",
+  "gamepad": "x360",
+  "elevated": false,
+  "auto-detach": false,
+  "image-path": "desktop.png"
+}
+```
 
-**Minimum Requirements**
+`"gamepad": "x360"` is what lets any controller, including a DualShock, drive the calibration screen.
 
-| **Component** | **Description** |
-|---------------|-----------------|
-| GPU           | AMD: VCE 1.0 or higher, see: [obs-amd hardware support](https://github.com/obsproject/obs-amd-encoder/wiki/Hardware-Support) |
-|               | Intel: VAAPI-compatible, see: [VAAPI hardware support](https://www.intel.com/content/www/us/en/developer/articles/technical/linuxmedia-vaapi.html) |
-|               | Nvidia: NVENC enabled cards, see: [nvenc support matrix](https://developer.nvidia.com/video-encode-and-decode-gpu-support-matrix-new) |
-| CPU           | AMD: Ryzen 3 or higher |
-|               | Intel: Core i3 or higher |
-| RAM           | 4GB or more |
-| OS            | Windows: 10+ (Windows Server requires [manual installation](https://github.com/nefarius/ViGEmBus/issues/153) for gamepad support) |
-|               | macOS: 12+ |
-|               | Linux/Debian: 11 (bullseye) |
-|               | Linux/Fedora: 39+ |
-|               | Linux/Ubuntu: 22.04+ (jammy) |
-| Network       | Host: 5GHz, 802.11ac |
-|               | Client: 5GHz, 802.11ac |
+## Limitations
 
-**4k Suggestions**
+- Windows only.
+- Live preview needs hardware encoding. With software encoding, a new size applies from the next session.
+- The size is global, not per client or per app.
+- An official Apollo update will replace this build.
 
-| **Component** | **Description** |
-|---------------|-----------------|
-| GPU           | AMD: Video Coding Engine 3.1 or higher |
-|               | Intel: HD Graphics 510 or higher |
-|               | Nvidia: GeForce GTX 1080 or higher |
-| CPU           | AMD: Ryzen 5 or higher |
-|               | Intel: Core i5 or higher |
-| Network       | Host: CAT5e ethernet or better |
-|               | Client: CAT5e ethernet or better |
+## How it works
 
-**HDR Suggestions**
+Apollo already draws each frame into a viewport to letterbox mismatched aspect ratios. This fork scales that viewport
+by your two percentages and applies the same transform to absolute input. While calibrating, the script writes the
+values to `%PROGRAMDATA%\ApolloPictureSize.txt`, which the encoder reads for the live preview. On save, Apollo writes
+them to its config file.
 
-| **Component** | **Description** |
-|---------------|-----------------|
-| GPU           | AMD: Video Coding Engine 3.4 or higher |
-|               | Intel: UHD Graphics 730 or higher |
-|               | Nvidia: Pascal-based GPU (GTX 10-series) or higher |
-| CPU           | AMD: todo |
-|               | Intel: todo |
-| Network       | Host: CAT5e ethernet or better |
-|               | Client: CAT5e ethernet or better |
+## Credits and license
 
-## Integrations
+All of the streaming host is the work of [Apollo](https://github.com/ClassicOldSong/Apollo) by ClassicOldSong, itself a
+fork of [Sunshine](https://github.com/LizardByte/Sunshine) by LizardByte. See the upstream README for general usage.
+This fork is not affiliated with or endorsed by either project; please report problems with these changes here.
 
-SudoVDA: Virtual Display Adapter Driver used in Apollo
-
-[Artemis](https://github.com/ClassicOldSong/moonlight-android): Integrated Virtual Display options control from client side
-
-**NOTE**: Artemis currently supports Android only. Other platforms will come later.
-
-## Support
-
-Currently support is only provided via GitHub Issues/Discussions.
-
-No real time chat support will ever be provided for Apollo and Artemis. Including but not limited to:
-
-- Discord
-- Telegram
-- Whatsapp
-- QQ
-- WeChat 
-
-> When there's a chat, there're dramas. -- Confucius
-
-## Downloads
-
-[Releases](https://github.com/ClassicOldSong/Apollo/releases)
-
-## Disclaimer
-
-I got kicked from Moonlight and Sunshine's Discord server and banned from Sunshine's GitHub repo literally for helping people out.
-
-This is what I got for finding a bug, opened an issue, getting no response, troubleshoot myself, fixed the issue myself, shared it by PR to the main repo hoping my efforts can help someone else during the maintenance gap.
-
-Yes, I'm going away. [Apollo](https://github.com/ClassicOldSong/Apollo) and [Artemis(Moonlight Noir)](https://github.com/ClassicOldSong/moonlight-android) will no longer be compatible with OG Sunshine and OG Moonlight eventually, but they'll work even better with much more carefully designed features.
-
-The Moonlight repo had stayed silent for 5 months, with nobody actually responding to issues, and people are getting totally no help besides the limited FAQ in their Discord server. I tried to answer issues and questions, solve problems within my ability but I got kicked out just for helping others.
-
-**PRs for feature improvements are welcomed here unlike the main repo, your ideas are more likely to be appreciated and your efforts are actually being respected. We welcome people who can and willing to share their efforts, helping yourselves and other people in need.**
-
-**Update**: They have contacted me and apologized for this incident, but the fact it **happened** still motivated me to start my own fork.
-
-## License
-
-GPLv3
+Released under the [GPLv3](LICENSE), like the projects it is built on.

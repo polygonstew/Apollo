@@ -1857,6 +1857,52 @@ editing the `conf` file in a text editor. Use the examples as reference.
     </tr>
 </table>
 
+### picture_width_percent
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            Shrink the streamed picture horizontally inside the frame, leaving the rest black. Range 50 to 100.
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            100
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            picture_width_percent = 95
+            @endcode</td>
+    </tr>
+</table>
+
+### picture_height_percent
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            Shrink the streamed picture vertically inside the frame, leaving the rest black. Range 50 to 100.
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            100
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            picture_height_percent = 95
+            @endcode</td>
+    </tr>
+</table>
+
 ### min_threads
 
 <table>

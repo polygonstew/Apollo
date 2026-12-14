@@ -5,7 +5,12 @@
 // standard includes
 #include <atomic>
 #include <bitset>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <list>
+#include <mutex>
+#include <sstream>
 #include <thread>
 
 // lib includes
@@ -23,6 +28,7 @@ extern "C" {
 #include "cbs.h"
 #include "config.h"
 #include "display_device.h"
+#include "file_handler.h"
 #include "globals.h"
 #include "input.h"
 #include "logging.h"
@@ -237,6 +243,15 @@ namespace video {
       out_width = in_width * scalar;
       out_height = in_height * scalar;
 
+      // Shrink the picture inside the frame if requested
+      auto [width_percent, height_percent] = picture_size();
+      if (width_percent < 100) {
+        out_width = (out_width * width_percent / 100) & ~1;
+      }
+      if (height_percent < 100) {
+        out_height = (out_height * height_percent / 100) & ~1;
+      }
+
       sws_input_frame.reset(av_frame_alloc());
       sws_input_frame->width = in_width;
       sws_input_frame->height = in_height;
@@ -250,6 +265,12 @@ namespace video {
       // Result is always positive
       offsetW = (frame->width - out_width) / 2;
       offsetH = (frame->height - out_height) / 2;
+      if (width_percent < 100) {
+        offsetW &= ~1;
+      }
+      if (height_percent < 100) {
+        offsetH &= ~1;
+      }
 
       sws.reset(sws_alloc_context());
       if (!sws) {
@@ -2033,6 +2054,74 @@ namespace video {
 
       session->request_normal_frame();
     }
+  }
+
+  namespace {
+    /**
+     * @brief Store the current picture size in the config file.
+     */
+    void save_picture_size() {
+      std::istringstream in {file_handler::read_file(config::sunshine.config_file.c_str())};
+      std::string out;
+      for (std::string line; std::getline(in, line);) {
+        if (!line.empty() && line.back() == '\r') {
+          line.pop_back();
+        }
+        if (line.rfind("picture_width_percent", 0) != 0 && line.rfind("picture_height_percent", 0) != 0) {
+          out += line + '\n';
+        }
+      }
+      out += "picture_width_percent = " + std::to_string(config::video.picture_width_percent) + '\n';
+      out += "picture_height_percent = " + std::to_string(config::video.picture_height_percent) + '\n';
+
+      if (file_handler::write_file(config::sunshine.config_file.c_str(), out)) {
+        BOOST_LOG(error) << "Couldn't save the picture size to "sv << config::sunshine.config_file;
+      }
+    }
+  }  // namespace
+
+  std::pair<int, int> picture_size() {
+    static std::mutex mutex;
+    static std::chrono::steady_clock::time_point next_check;
+    static std::pair<int, int> preview {0, 0};
+
+    std::lock_guard lock {mutex};
+
+    auto now = std::chrono::steady_clock::now();
+    auto program_data = std::getenv("PROGRAMDATA");
+    if (program_data && now >= next_check) {
+      next_check = now + 100ms;
+      preview = {0, 0};
+
+      auto path = std::filesystem::path {program_data} / "ApolloPictureSize.txt";
+      std::error_code ec;
+      auto written = std::filesystem::last_write_time(path, ec);
+
+      // The calibration tool keeps rewriting the file, so an old one was left behind
+      if (!ec && std::filesystem::file_time_type::clock::now() - written < 10s) {
+        std::ifstream file {path};
+        int width = 0;
+        int height = 0;
+        std::string command;
+        if (file >> width >> height && width >= 50 && width <= 100 && height >= 50 && height <= 100) {
+          file >> command;
+          if (command == "save") {
+            file.close();
+            config::video.picture_width_percent = width;
+            config::video.picture_height_percent = height;
+            save_picture_size();
+            std::filesystem::remove(path, ec);
+          } else {
+            preview = {width, height};
+          }
+        }
+      }
+    }
+
+    if (preview.first) {
+      return preview;
+    }
+    return {config::video.picture_width_percent, config::video.picture_height_percent};
   }
 
   input::touch_port_t make_port(platf::display_t *display, const config_t &config) {

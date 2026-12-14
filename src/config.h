@@ -31,6 +31,9 @@ namespace config {
 
     int min_threads;  // Minimum number of threads/slices for CPU encoding
 
+    int picture_width_percent;  // width of the picture inside the streamed frame, rest is black
+    int picture_height_percent;  // height of the picture inside the streamed frame, rest is black
+
     struct {
       std::string sw_preset;
       std::string sw_tune;

@@ -364,4 +364,11 @@ namespace video {
    * @warning This is only safe to call when there is no client actively streaming.
    */
   int probe_encoders();
+
+  /**
+   * @brief Current picture width and height percentages.
+   * Normally the configured values. While the calibration tool is running, the values it
+   * writes to %PROGRAMDATA%\ApolloPictureSize.txt, which are saved to the config on request.
+   */
+  std::pair<int, int> picture_size();
 }  // namespace video

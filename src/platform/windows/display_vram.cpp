@@ -395,6 +395,11 @@ namespace platf::dxgi {
         }
       }
 
+      // The picture size can change mid-stream while calibrating
+      if (auto size = ::video::picture_size(); size != applied_size && apply_layout(size)) {
+        return -1;
+      }
+
       auto &img = (img_d3d_t &) img_base;
       if (!img.blank) {
         auto &img_ctx = img_ctx_map[img.id];
@@ -479,6 +484,51 @@ namespace platf::dxgi {
       device_ctx->VSSetConstantBuffers(3, 1, &color_matrix);
       device_ctx->PSSetConstantBuffers(0, 1, &color_matrix);
       this->color_matrix = std::move(color_matrix);
+    }
+
+    int apply_layout(const std::pair<int, int> &size) {
+      auto out_width = output_width;
+      auto out_height = output_height;
+
+      float in_width = display->width;
+      float in_height = display->height;
+
+      // Ensure aspect ratio is maintained
+      auto scalar = std::fminf(out_width / in_width, out_height / in_height);
+      auto out_width_f = in_width * scalar * (size.first / 100.0f);
+      auto out_height_f = in_height * scalar * (size.second / 100.0f);
+
+      // result is always positive
+      auto offsetX = (out_width - out_width_f) / 2;
+      auto offsetY = (out_height - out_height_f) / 2;
+
+      out_Y_or_YUV_viewports[0] = {offsetX, offsetY, out_width_f, out_height_f, 0.0f, 1.0f};  // Y plane
+      out_Y_or_YUV_viewports[1] = out_Y_or_YUV_viewports[0];  // U plane
+      out_Y_or_YUV_viewports[1].TopLeftY += out_height;
+      out_Y_or_YUV_viewports[2] = out_Y_or_YUV_viewports[1];  // V plane
+      out_Y_or_YUV_viewports[2].TopLeftY += out_height;
+
+      out_Y_or_YUV_viewports_for_clear[0] = {0, 0, (float) out_width, (float) out_height, 0.0f, 1.0f};  // Y plane
+      out_Y_or_YUV_viewports_for_clear[1] = out_Y_or_YUV_viewports_for_clear[0];  // U plane
+      out_Y_or_YUV_viewports_for_clear[1].TopLeftY += out_height;
+      out_Y_or_YUV_viewports_for_clear[2] = out_Y_or_YUV_viewports_for_clear[1];  // V plane
+      out_Y_or_YUV_viewports_for_clear[2].TopLeftY += out_height;
+
+      out_UV_viewport = {offsetX / 2, offsetY / 2, out_width_f / 2, out_height_f / 2, 0.0f, 1.0f};
+      out_UV_viewport_for_clear = {0, 0, (float) out_width / 2, (float) out_height / 2, 0.0f, 1.0f};
+
+      float subsample_offset_in[16 / sizeof(float)] {1.0f / (float) out_width_f, 1.0f / (float) out_height_f};  // aligned to 16-byte
+      subsample_offset = make_buffer(device.get(), subsample_offset_in);
+
+      if (!subsample_offset) {
+        BOOST_LOG(error) << "Failed to create subsample offset vertex constant buffer";
+        return -1;
+      }
+      device_ctx->VSSetConstantBuffers(0, 1, &subsample_offset);
+
+      applied_size = size;
+      rtvs_cleared = false;  // repaint the black bars
+      return 0;
     }
 
     int init_output(ID3D11Texture2D *frame_texture, int width, int height) {
@@ -583,44 +633,11 @@ namespace platf::dxgi {
 #undef create_vertex_shader_helper
 #undef create_pixel_shader_helper
 
-      auto out_width = width;
-      auto out_height = height;
-
-      float in_width = display->width;
-      float in_height = display->height;
-
-      // Ensure aspect ratio is maintained
-      auto scalar = std::fminf(out_width / in_width, out_height / in_height);
-      auto out_width_f = in_width * scalar;
-      auto out_height_f = in_height * scalar;
-
-      // result is always positive
-      auto offsetX = (out_width - out_width_f) / 2;
-      auto offsetY = (out_height - out_height_f) / 2;
-
-      out_Y_or_YUV_viewports[0] = {offsetX, offsetY, out_width_f, out_height_f, 0.0f, 1.0f};  // Y plane
-      out_Y_or_YUV_viewports[1] = out_Y_or_YUV_viewports[0];  // U plane
-      out_Y_or_YUV_viewports[1].TopLeftY += out_height;
-      out_Y_or_YUV_viewports[2] = out_Y_or_YUV_viewports[1];  // V plane
-      out_Y_or_YUV_viewports[2].TopLeftY += out_height;
-
-      out_Y_or_YUV_viewports_for_clear[0] = {0, 0, (float) out_width, (float) out_height, 0.0f, 1.0f};  // Y plane
-      out_Y_or_YUV_viewports_for_clear[1] = out_Y_or_YUV_viewports_for_clear[0];  // U plane
-      out_Y_or_YUV_viewports_for_clear[1].TopLeftY += out_height;
-      out_Y_or_YUV_viewports_for_clear[2] = out_Y_or_YUV_viewports_for_clear[1];  // V plane
-      out_Y_or_YUV_viewports_for_clear[2].TopLeftY += out_height;
-
-      out_UV_viewport = {offsetX / 2, offsetY / 2, out_width_f / 2, out_height_f / 2, 0.0f, 1.0f};
-      out_UV_viewport_for_clear = {0, 0, (float) out_width / 2, (float) out_height / 2, 0.0f, 1.0f};
-
-      float subsample_offset_in[16 / sizeof(float)] {1.0f / (float) out_width_f, 1.0f / (float) out_height_f};  // aligned to 16-byte
-      subsample_offset = make_buffer(device.get(), subsample_offset_in);
-
-      if (!subsample_offset) {
-        BOOST_LOG(error) << "Failed to create subsample offset vertex constant buffer";
+      output_width = width;
+      output_height = height;
+      if (apply_layout(::video::picture_size())) {
         return -1;
       }
-      device_ctx->VSSetConstantBuffers(0, 1, &subsample_offset);
 
       {
         int32_t rotation_modifier = display->display_rotation == DXGI_MODE_ROTATION_UNSPECIFIED ? 0 : display->display_rotation - 1;
@@ -932,6 +949,10 @@ namespace platf::dxgi {
     render_target_t out_Y_or_YUV_rtv;
     render_target_t out_UV_rtv;
     bool rtvs_cleared = false;
+
+    int output_width = 0;
+    int output_height = 0;
+    std::pair<int, int> applied_size;
 
     // d3d_img_t::id -> encoder_img_ctx_t
     // These store the encoder textures for each img_t that passes through
